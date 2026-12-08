@@ -9,7 +9,7 @@
 // e o base64 aumenta o tamanho do arquivo em ~33% — por isso os limites de
 // tamanho de arquivo no schema (maxSizeMB) são mais conservadores aqui do que
 // seriam com upload direto ao Drive.
-const SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyZCxtBFqk9Vy_kheU70Ubx5AFoWJTdJnF0gy3xifteOXUBPVqEzb482nWpzcsqwqr8NA/exec'
+const SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycby25m-ifiJGAdLgHRGmYSaHInXjRIkO0OJFKqa_4o7Po4Htlq_dQngJic_ko8MCYRPymg/exec'
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {

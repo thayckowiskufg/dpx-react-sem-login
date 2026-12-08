@@ -15,7 +15,7 @@
 // propósito: assim o navegador não dispara um preflight OPTIONS, que o
 // Apps Script Web App não sabe responder. O Apps Script recebe o texto e
 // faz JSON.parse normalmente.
-const SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyZCxtBFqk9Vy_kheU70Ubx5AFoWJTdJnF0gy3xifteOXUBPVqEzb482nWpzcsqwqr8NA/exec'
+const SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycby25m-ifiJGAdLgHRGmYSaHInXjRIkO0OJFKqa_4o7Po4Htlq_dQngJic_ko8MCYRPymg/exec'
 
 function formatAge(value) {
   const anos = value.anos ?? 0
