@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Country, State, City } from 'country-state-city'
+import { buscarEstados, buscarMunicipios, ehBrasil } from '../api/ibge'
 import { uploadFiles } from '../api/uploadFile'
 
 // Até 2 dígitos inteiros e 1 casa decimal (ex.: "12" ou "12,5") — suficiente
@@ -251,14 +252,38 @@ function CountryField({ value, onChange }) {
   )
 }
 
+// Estados do IBGE quando o país é o Brasil; null enquanto carrega ou se a
+// API não responder, e aí quem chama usa a base offline.
+function useEstadosDoIbge(countryName) {
+  const [estados, setEstados] = useState(null)
+
+  useEffect(() => {
+    if (!ehBrasil(countryName)) {
+      setEstados(null)
+      return
+    }
+    let ativo = true
+    buscarEstados().then((lista) => {
+      if (ativo) setEstados(lista)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [countryName])
+
+  return estados
+}
+
 function StateField({ value, onChange, countryName }) {
   const country = useMemo(() => ALL_COUNTRIES.find((item) => item.name === countryName), [countryName])
+  const estadosIbge = useEstadosDoIbge(countryName)
   const options = useMemo(() => {
+    if (estadosIbge) return estadosIbge.map((estado) => estado.nome)
     if (!country) return []
     return State.getStatesOfCountry(country.isoCode)
       .map((state) => state.name)
       .sort((a, b) => a.localeCompare(b))
-  }, [country])
+  }, [country, estadosIbge])
 
   // Alguns países não têm estados/províncias cadastrados na base: nesse caso,
   // libera um campo de texto livre para não travar quem preenche o formulário.
@@ -286,20 +311,46 @@ function StateField({ value, onChange, countryName }) {
 
 function CityField({ value, onChange, countryName, stateName }) {
   const country = useMemo(() => ALL_COUNTRIES.find((item) => item.name === countryName), [countryName])
+  const estadosIbge = useEstadosDoIbge(countryName)
+  const [municipios, setMunicipios] = useState(null)
+
+  // Sigla do estado escolhido, para pedir os municípios ao IBGE.
+  const siglaIbge = useMemo(() => {
+    if (!estadosIbge || !stateName) return null
+    return estadosIbge.find((estado) => estado.nome === stateName)?.sigla ?? null
+  }, [estadosIbge, stateName])
+
+  useEffect(() => {
+    if (!siglaIbge) {
+      setMunicipios(null)
+      return
+    }
+    let ativo = true
+    buscarMunicipios(siglaIbge).then((lista) => {
+      if (ativo) setMunicipios(lista)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [siglaIbge])
+
   const state = useMemo(() => {
     if (!country) return null
     return State.getStatesOfCountry(country.isoCode).find((item) => item.name === stateName) ?? null
   }, [country, stateName])
 
   const options = useMemo(() => {
+    if (municipios) return municipios
     if (!country || !state) return []
     return City.getCitiesOfState(country.isoCode, state.isoCode)
       .map((city) => city.name)
       .sort((a, b) => a.localeCompare(b))
-  }, [country, state])
+  }, [country, state, municipios])
 
-  // Sem estado selecionado, ou sem cidades cadastradas para ele, cai para texto livre.
-  if (!state || options.length === 0) {
+  // Sem estado selecionado, ou sem cidades cadastradas para ele, cai para
+  // texto livre. Com os municípios do IBGE já carregados, segue pelo select
+  // mesmo que a base offline não reconheça o nome do estado.
+  if ((!state && !municipios) || options.length === 0) {
     return (
       <input
         className="text-input"
@@ -318,7 +369,7 @@ function CityField({ value, onChange, countryName, stateName }) {
       options={options}
       value={value}
       onChange={onChange}
-      disabled={!state}
+      disabled={!state && !municipios}
     />
   )
 }
@@ -552,6 +603,45 @@ export default function Field({ field, value, answers, onChange, error, submissi
         )
       }
 
+      // Escolha múltipla de verdade: o enunciado pede todas as opções
+      // aplicáveis, então o campo guarda uma lista. Usa botões alternáveis em
+      // vez de dropdown porque quem responde precisa ver o que já marcou sem
+      // abrir a lista de novo. Na planilha, os valores saem separados por
+      // ponto e vírgula (ver api/submitAnswers.js).
+      case 'checklist': {
+        const marcadas = Array.isArray(value) ? value : []
+        // Opções que anulam as demais: marcar "nenhuma" limpa o resto, e
+        // marcar qualquer outra limpa essas.
+        const exclusivas = field.exclusiveOptions ?? []
+        const alternar = (opcao) => {
+          if (exclusivas.includes(opcao)) {
+            onChange(marcadas.includes(opcao) ? [] : [opcao])
+            return
+          }
+          const semExclusivas = marcadas.filter((item) => !exclusivas.includes(item))
+          onChange(
+            semExclusivas.includes(opcao)
+              ? semExclusivas.filter((item) => item !== opcao)
+              : [...semExclusivas, opcao],
+          )
+        }
+        return (
+          <div className="checklist">
+            {field.options.map((opcao) => (
+              <button
+                key={opcao}
+                type="button"
+                className={`choice-button${marcadas.includes(opcao) ? ' selected' : ''}`}
+                aria-pressed={marcadas.includes(opcao)}
+                onClick={() => alternar(opcao)}
+              >
+                {opcao}
+              </button>
+            ))}
+          </div>
+        )
+      }
+
       case 'file':
         return <FileInput field={field} value={value} onChange={onChange} submissionId={submissionId} />
 
@@ -566,6 +656,7 @@ export default function Field({ field, value, answers, onChange, error, submissi
         {label}
         {field.required && <span className="required-mark"> *</span>}
       </label>
+      {field.hint && <p className="field-hint">{field.hint}</p>}
       {renderInput()}
       {error && <p className="field-error">{error}</p>}
     </div>

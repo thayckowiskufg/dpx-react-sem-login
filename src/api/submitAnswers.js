@@ -54,6 +54,12 @@ function serializeAnswers(answers) {
       result[key] = formatAge(value)
     } else if (isDurationValue(value)) {
       result[key] = formatDuration(value)
+    } else if (Array.isArray(value)) {
+      // Campos de escolha múltipla: a planilha tem uma coluna por pergunta,
+      // então as alternativas marcadas vão juntas, separadas por ponto e
+      // vírgula. A vírgula não serve como separador porque aparece dentro
+      // dos próprios rótulos ("tremores, espasmos, enrijecimento").
+      result[key] = value.join('; ')
     } else {
       result[key] = value
     }

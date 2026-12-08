@@ -471,3 +471,25 @@
     flex: 0 1 auto;
   }
 }
+
+/* Escolha múltipla: botões alternáveis, um por linha em telas estreitas.
+   Reaproveita .choice-button, com alinhamento à esquerda porque os rótulos
+   das listas de sinais são longos. */
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checklist .choice-button {
+  flex: 0 0 auto;
+  text-align: left;
+  line-height: 1.35;
+}
+
+/* Instrução curta abaixo do enunciado, para os campos de escolha múltipla. */
+.field-hint {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--color-text-soft, #6b7280);
+}

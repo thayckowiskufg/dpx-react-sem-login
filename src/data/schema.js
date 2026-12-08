@@ -18,12 +18,19 @@ import { DOG_BREEDS } from './breeds'
 //   radio       -> escolha única, poucas opções, exibidas como botões
 //   multiselect -> escolha única, várias opções, exibida como chips clicáveis
 //                  (apesar do nome, só permite selecionar 1 alternativa por vez)
+//   checklist   -> escolha MÚLTIPLA: o enunciado pede todas as alternativas
+//                  aplicáveis. O valor é uma lista; na planilha as marcadas
+//                  saem separadas por ponto e vírgula. Aceita
+//                  "exclusiveOptions": alternativas que anulam as demais
+//                  (ex.: "Nenhuma alteração observada", "Não sabe informar")
 //   file        -> upload de arquivo(s), enviados ao Google Drive via Apps
 //                  Script (sem exigir login); usa "driveFolder" ('exames' ou
 //                  'videos') para escolher em qual pasta do Drive salvar
 //   country     -> select de país (base de dados da lib country-state-city)
-//   state       -> select de estado, filtrado pelo país escolhido em "dependsOn"
-//   city        -> select de cidade, filtrado pelo estado escolhido em "dependsOn"
+//   state       -> select de estado, filtrado pelo país escolhido em "dependsOn";
+//                  quando o país é o Brasil, a lista vem da API do IBGE
+//   city        -> select de cidade, filtrado pelo estado escolhido em "dependsOn";
+//                  quando o país é o Brasil, a lista vem da API do IBGE
 //   select      -> select simples com lista de opções fixa (ex.: raça do animal)
 //   age         -> seletor de rolagem (wheel picker) de Anos + Meses; valor
 //                  guardado como { anos, meses }
@@ -57,6 +64,8 @@ import { DOG_BREEDS } from './breeds'
 
 export const SIM_NAO = ['Sim', 'Não']
 
+const SIM_NAO_NSI = ['Sim', 'Não', 'Não sabe informar']
+
 // Usado pela pergunta "periodicidade" (dinâmica): o enunciado e as opções
 // mudam de acordo com a resposta de "frequência média dos episódios".
 const PERIODICIDADE_POR_FREQUENCIA = {
@@ -72,12 +81,12 @@ export const sections = [
     id: 'dados',
     title: 'Dados',
     fields: [
-      { id: 'veterinario_responsavel', label: 'Médico veterinário responsável', type: 'text', required: true },
-      { id: 'tutor_responsavel', label: 'Responsável pelo pet / tutor', type: 'text', required: true },
-      { id: 'email', label: 'E-mail', type: 'email', required: true },
-      { id: 'pais', label: 'País', type: 'country', required: true },
-      { id: 'estado', label: 'Estado', type: 'state', dependsOn: 'pais', required: true },
-      { id: 'cidade', label: 'Cidade', type: 'city', dependsOn: 'estado', required: true },
+      { id: 'veterinario_responsavel', label: 'Nome do médico veterinário responsável', type: 'text', required: true },
+      { id: 'tutor_responsavel', label: 'Nome do responsável pelo animal', type: 'text', required: true },
+      { id: 'email', label: 'E-mail do responsável pelo animal', type: 'email', required: true },
+      { id: 'pais', label: 'País do animal', type: 'country', required: true },
+      { id: 'estado', label: 'Estado do animal', type: 'state', dependsOn: 'pais', required: true },
+      { id: 'cidade', label: 'Cidade do animal', type: 'city', dependsOn: 'estado', required: true },
       { id: 'nome_paciente', label: 'Nome do paciente', type: 'text', required: true },
       { id: 'raca_paciente', label: 'Raça do paciente', type: 'select', options: DOG_BREEDS, required: true },
       {
@@ -96,14 +105,14 @@ export const sections = [
       },
       {
         id: 'idade_castracao',
-        label: 'Idade em que foi castrado',
+        label: 'Idade em que o animal foi castrado',
         type: 'age',
         maxYears: 30,
         maxField: 'idade_atual',
         condition: { field: 'status_reprodutivo', equals: 'Castrado' },
         required: true,
       },
-      { id: 'idade_atual', label: 'Idade atual do paciente', type: 'age', maxYears: 30, required: true },
+      { id: 'idade_atual', label: 'Idade do paciente', type: 'age', maxYears: 30, required: true },
     ],
   },
   {
@@ -112,7 +121,7 @@ export const sections = [
     fields: [
       {
         id: 'idade_primeiro_episodio',
-        label: 'Idade no primeiro episódio',
+        label: 'Qual a idade no 1º episódio?',
         type: 'age',
         maxYears: 30,
         maxField: 'idade_atual',
@@ -134,7 +143,7 @@ export const sections = [
       },
       {
         id: 'frequencia_media',
-        label: 'Frequência média dos episódios',
+        label: 'Desde o primeiro episódio, qual tem sido a frequência média dos episódios?',
         type: 'radio',
         options: ['Diariamente', 'Semanalmente', 'Mensalmente', 'Semestralmente', 'Anualmente', 'Não sabe informar'],
         required: true,
@@ -159,25 +168,28 @@ export const sections = [
       },
       {
         id: 'fatores_desencadeantes',
-        label: 'Fatores desencadeantes do episódio',
-        type: 'multiselect',
+        label: 'Fatores desencadeantes percebidos pelo observador do episódio',
+        hint: 'Marque todos os que se aplicam.',
+        type: 'checklist',
         options: ['Alimentação', 'Calor', 'Estresse', 'Excitação', 'Exercício', 'Não sabe informar'],
+        exclusiveOptions: ['Não sabe informar'],
       },
       {
         id: 'frequencia_fatores_precedem',
-        label: 'Com que frequência essas situações precedem os episódios',
+        label: 'Com que frequência essas situações precedem os episódios observados?',
         type: 'radio',
         options: [
-          'Em todos os episódios',
-          'Em mais da metade dos episódios',
-          'Em menos da metade dos episódios',
+          'Sempre (100%)',
+          'Frequentemente (51 a 99%)',
+          'Às vezes (1 a 50%)',
+          'Nunca',
           'Não sabe informar',
         ],
         required: true,
       },
       {
         id: 'dieta_inicio_episodios',
-        label: 'Dieta do animal quando os episódios começaram',
+        label: 'Qual era a dieta do animal quando os episódios começaram?',
         type: 'radio',
         options: ['Dieta comercial com grãos', 'Dieta comercial sem grãos', 'Dieta caseira', 'Dieta natural', 'Não sabe informar'],
         required: true,
@@ -186,114 +198,127 @@ export const sections = [
         id: 'habito_petiscos',
         label: 'Você tem o hábito de oferecer petiscos/alimento adicional ao seu cão?',
         type: 'radio',
-        options: ['Sim', 'Não', 'Não sabe informar'],
+        options: SIM_NAO_NSI,
         required: true,
       },
       {
         id: 'episodios_compativeis_epilepsia',
         label: 'Seu cão já apresentou convulsão?',
         type: 'radio',
-        options: ['Sim', 'Não', 'Não sabe informar'],
+        options: SIM_NAO_NSI,
         required: true,
       },
       {
         id: 'consegue_prever',
         label: 'Você consegue prever os episódios?',
         type: 'radio',
-        options: ['Sim', 'Não', 'Não sabe informar'],
+        options: SIM_NAO_NSI,
         required: true,
       },
       {
         id: 'sinais_precedem_episodio',
-        label: 'Sinais clínicos que precedem os episódios',
-        type: 'multiselect',
+        label: 'Quais alterações são observadas ANTES dos episódios?',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
         options: [
-          'Inquietação',
-          'Isolamento',
-          'Marcha rígida',
-          'Fasciculações musculares',
-          'Quedas',
-          'Sinais autonômicos',
-          'Medo',
-          'Ataxia',
-          'Náusea',
-          'Espasmos',
-          'Congelamento',
-          'Desatenção',
-          'Olhar fixo',
-          'Respiração ofegante',
-          'Contrações musculares faciais',
-          'Desorientação',
-          'Ansiedade',
-          'Andar de um lado para o outro',
-          'Letargia',
-          'Enrijecimento de membros',
-          'Ruídos intestinais intensos',
-          'Marcha hipermétrica',
-          'Salivação',
-          'Vômito',
-          'Nenhum',
+          'Agitação/ansiedade — inquietação, medo, andar de um lado para o outro',
+          'Alterações motoras — tremores, espasmos, enrijecimento, marcha rígida',
+          'Alterações de coordenação — ataxia, marcha hipermétrica, quedas',
+          'Alterações de comportamento/consciência — isolamento, desatenção, olhar fixo, desorientação, letargia',
+          'Sinais autonômicos — respiração ofegante, náusea, outros sinais autonômicos',
+          'Nenhuma alteração observada',
+          'Não sabe informar',
         ],
+        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
       },
       {
         id: 'frequencia_sinais_precedem',
-        label: 'Com que frequência essas atitudes precedem os episódios',
+        label: 'Com que frequência essas alterações precedem os episódios?',
         type: 'radio',
-        options: ['Sempre', 'Frequentemente, mas não sempre', 'Poucas vezes', 'Não sabe informar'],
+        options: ['Sempre', 'Frequentemente', 'Ocasionalmente', 'Poucas vezes', 'Não sabe informar'],
+        required: true,
+      },
+      // --- Alterações durante o episódio ---------------------------------
+      // O bloco deixou de ser uma pergunta única e passou a ser decomposto:
+      // responsividade, desorientação, postura, marcha e tônus são perguntas
+      // próprias, e a lista agrupada fecha o bloco. A decomposição existe
+      // porque "o que você viu durante" é uma pergunta larga demais para um
+      // leigo responder de uma vez.
+      {
+        id: 'responsivo_durante',
+        label: 'Durante os episódios, o animal fica responsivo?',
+        type: 'radio',
+        options: SIM_NAO_NSI,
+        required: true,
+      },
+      {
+        id: 'desorientacao_durante',
+        label: 'Durante os episódios, há desorientação?',
+        type: 'radio',
+        options: SIM_NAO_NSI,
+        required: true,
+      },
+      {
+        id: 'postura_anormal_durante',
+        label: 'Postura anormal (distonia) durante os episódios',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
+        options: [
+          'De cabeça e pescoço',
+          'De membros',
+          'De tronco',
+          'Movimentos contorcidos',
+          'Movimentos repetitivos',
+          'Hipertonia sustentada',
+          'Nenhuma alteração observada',
+          'Não sabe informar',
+        ],
+        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
+      },
+      {
+        id: 'marcha_durante',
+        label: 'Marcha durante os episódios',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
+        options: [
+          'Desequilíbrio',
+          'Incoordenação',
+          'Rigidez',
+          'Hipermetria',
+          'Nenhuma alteração observada',
+          'Não sabe informar',
+        ],
+        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
+      },
+      {
+        id: 'tonus_durante',
+        label: 'Tônus muscular durante os episódios',
+        type: 'radio',
+        options: ['Rigidez', 'Flacidez', 'Normal', 'Não sabe informar'],
         required: true,
       },
       {
         id: 'sinais_durante_episodio',
-        label: 'Sinais clínicos durante o episódio',
-        type: 'multiselect',
+        label: 'Quais alterações são observadas DURANTE os episódios?',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
         options: [
-          'Flexão lateral de pescoço e coluna',
-          'Postura anormal de cabeça e pescoço',
-          'Consciência preservada',
-          'Comprometimento da consciência',
-          'Hipertonia sustentada',
-          'Aumento do tônus muscular',
-          'Diminuição do tônus muscular',
-          'Normalidade do tônus muscular',
-          'Distonia de membros/cabeça/pescoço',
-          'Perda de controle dos membros',
-          'Movimentos contorcidos',
-          'Movimentos hipercinéticos',
-          'Movimentos repetitivos/involuntários/abruptos',
-          'Movimentos tônico-clônicos',
-          'Contrações musculares',
-          'Tremores',
-          'Ataxia',
-          'Marcha hipermétrica',
-          'Dificuldade de andar',
-          'Incapacidade de permanecer em pé',
-          'Titubação',
-          'Dorso arqueado',
-          'Aceno com a cabeça',
-          'Cabeça mantida abaixada',
-          'Virar a cabeça',
-          'Esfregar a pata na cabeça',
-          'Lamber os lábios',
-          'Sinais de angústia',
-          'Respiração ofegante',
-          'Ruídos intestinais intensos',
-          'Micção',
-          'Defecação',
-          'Sialorreia',
-          'Olhos lacrimejantes',
+          'Alterações de marcha e equilíbrio — desequilíbrio, incoordenação, hipermetria, titubação, incapacidade de permanecer em pé',
+          'Alterações de postura e tônus — rigidez, flacidez, dorso arqueado, postura anormal',
+          'Movimentos involuntários — tremores, contrações, movimentos repetitivos/abruptos, movimentos tônico-clônicos',
+          'Movimentos anormais de cabeça — acenos, virar a cabeça, cabeça mantida abaixada, esfregar a pata na cabeça',
+          'Alterações comportamentais — sinais de angústia, lambedura dos lábios',
+          'Sinais autonômicos — respiração ofegante, sialorreia, lacrimejamento, micção, defecação, ruídos intestinais',
+          'Nenhuma alteração observada',
+          'Não sabe informar',
         ],
-      },
-      {
-        id: 'estado_mental_durante',
-        label: 'Estado mental do paciente durante os episódios',
-        type: 'radio',
-        options: ['Estado normal', 'Estado alterado', 'Perda', 'Não sei dizer'],
-        required: true,
+        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
       },
       {
         id: 'sinais_apos_episodio',
         label: 'Sinais após o episódio',
-        type: 'multiselect',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
         options: [
           'Normal',
           'Letargia',
@@ -328,7 +353,8 @@ export const sections = [
       {
         id: 'reacoes_posturais',
         label: 'Reações posturais durante a avaliação neurológica',
-        type: 'multiselect',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
         options: [
           'Não avaliadas',
           'Normais em todos os membros',
@@ -337,11 +363,13 @@ export const sections = [
           'Membro torácico direito alterado',
           'Membro torácico esquerdo alterado',
         ],
+        exclusiveOptions: ['Não avaliadas', 'Normais em todos os membros'],
       },
       {
         id: 'exames_realizados',
         label: 'Exames realizados',
-        type: 'multiselect',
+        hint: 'Marque todos os que se aplicam.',
+        type: 'checklist',
         options: ['Hemograma', 'Bioquímico', 'Radiografia do encéfalo', 'Tomografia da cabeça', 'Ressonância magnética do encéfalo', 'EEG', 'LCR'],
       },
       {
@@ -392,7 +420,8 @@ export const sections = [
       {
         id: 'alteracao_apos_tratamento',
         label: 'Em caso de mudança após o tratamento proposto, qual a alteração analisada?',
-        type: 'multiselect',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
         options: [
           'Redução na frequência',
           'Aumento da frequência',
