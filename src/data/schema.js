@@ -2,11 +2,12 @@ import { DOG_BREEDS } from './breeds'
 
 // Schema do Questionário DPX (Discinesia Paroxística Canina).
 //
-// Estrutura oficial definida pelo professor, em 4 seções:
-// - Seção 1: Dados (identificação do tutor/paciente)
-// - Seção 2: Dados sobre DPX
-// - Seção 3: Tratamento
-// - Seção 4: Comentários e anexos
+// Estrutura em 5 seções:
+// - Seção 1: Dados (identificação do tutor e do paciente)
+// - Seção 2: O evento (caracterização do episódio)
+// - Seção 3: Exames e achados clínicos
+// - Seção 4: Tratamento
+// - Seção 5: Comentários e anexos
 //
 // Cada campo tem um "id" curto em snake_case (chave do objeto de respostas),
 // um "label" (texto exibido) e um "type":
@@ -15,14 +16,12 @@ import { DOG_BREEDS } from './breeds'
 //   email       -> texto livre com validação de formato de e-mail
 //   number      -> numérico, aceita só dígitos e vírgula/ponto decimal
 //   date        -> data (input nativo type="date", valor ISO AAAA-MM-DD)
-//   radio       -> escolha única, poucas opções, exibidas como botões
-//   multiselect -> escolha única, várias opções, exibida como chips clicáveis
-//                  (apesar do nome, só permite selecionar 1 alternativa por vez)
+//   radio       -> escolha única, exibida como lista suspensa
 //   checklist   -> escolha MÚLTIPLA: o enunciado pede todas as alternativas
 //                  aplicáveis. O valor é uma lista; na planilha as marcadas
 //                  saem separadas por ponto e vírgula. Aceita
 //                  "exclusiveOptions": alternativas que anulam as demais
-//                  (ex.: "Nenhuma alteração observada", "Não sabe informar")
+//                  (ex.: "Nenhum dos anteriores", "Não sei informar")
 //   file        -> upload de arquivo(s), enviados ao Google Drive via Apps
 //                  Script (sem exigir login); usa "driveFolder" ('exames' ou
 //                  'videos') para escolher em qual pasta do Drive salvar
@@ -39,42 +38,34 @@ import { DOG_BREEDS } from './breeds'
 //   duration    -> seletor de rolagem (wheel picker) de Dias + Horas +
 //                  Minutos; valor guardado como { dias, horas, minutos }
 //
-// Um campo pode ter "condition": { field, equals } ou { field, in: [...] }
-// indicando que só deve aparecer (e ser exigido) quando outro campo já
-// respondido tiver aquele valor. Quando a condição deixa de ser satisfeita,
-// o valor do campo é limpo automaticamente para evitar dado órfão.
+// CASCATAS. Um campo pode ter "condition": { field, equals } ou
+// { field, in: [...] } indicando que só aparece (e só é exigido) quando outro
+// campo já respondido tiver aquele valor. É assim que os "se sim, descreva"
+// do questionário funcionam: a pergunta de detalhe só aparece depois da
+// resposta que a justifica. Quando a condição deixa de ser satisfeita, o
+// valor do campo é limpo automaticamente, para não sobrar dado órfão — uma
+// descrição de alteração em paciente marcado como sem alteração, por exemplo.
 //
 // Um campo pode ter "dependsOn": "outro_campo_id" indicando que suas opções
 // dependem do valor de outro campo (ex.: estado depende do país escolhido).
 // Quando o campo do qual se depende muda, o valor é limpo em cadeia.
 //
-// Um campo "number" pode ter "unit" (texto exibido ao lado do input, ex.:
-// "anos"), "min"/"max" (limites fixos) e "minField"/"maxField" (limites
-// dinâmicos, comparando com o valor de outro campo — ex.: a idade no primeiro
-// episódio não pode ser maior que a idade atual do paciente).
+// Um campo "number" pode ter "unit" (texto exibido ao lado do input), "min"/"max"
+// (limites fixos) e "minField"/"maxField" (limites dinâmicos, comparando com o
+// valor de outro campo — ex.: a idade no início do evento não pode ser maior
+// que a idade atual do paciente).
 //
 // Um campo "age" tem "maxYears" (limite do seletor, em anos) e pode ter
 // "maxField" (mesma ideia do "number", mas a comparação é feita em meses
 // totais: anos*12 + meses).
-//
-// Um campo pode ter "dynamicLabel(answers)" e/ou "dynamicOptions(answers)" —
-// funções que recalculam o label/as opções a cada mudança nas respostas (ex.:
-// a pergunta de periodicidade muda a palavra "diários/semanais/..." e as
-// opções de acordo com a frequência escolhida na pergunta anterior).
 
 export const SIM_NAO = ['Sim', 'Não']
 
 const SIM_NAO_NSI = ['Sim', 'Não', 'Não sabe informar']
 
-// Usado pela pergunta "periodicidade" (dinâmica): o enunciado e as opções
-// mudam de acordo com a resposta de "frequência média dos episódios".
-const PERIODICIDADE_POR_FREQUENCIA = {
-  Diariamente: { adjetivo: 'diários', preposicao: 'ao dia' },
-  Semanalmente: { adjetivo: 'semanais', preposicao: 'por semana' },
-  Mensalmente: { adjetivo: 'mensais', preposicao: 'por mês' },
-  Semestralmente: { adjetivo: 'semestrais', preposicao: 'no semestre' },
-  Anualmente: { adjetivo: 'anuais', preposicao: 'no ano' },
-}
+// Usado pelas perguntas de exame: o resultado pode não existir, e isso é
+// diferente de existir e estar normal.
+const SIM_NAO_SEM_EXAME = ['Sim', 'Não', 'Exame não realizado']
 
 export const sections = [
   {
@@ -88,10 +79,10 @@ export const sections = [
       { id: 'estado', label: 'Estado do animal', type: 'state', dependsOn: 'pais', required: true },
       { id: 'cidade', label: 'Cidade do animal', type: 'city', dependsOn: 'estado', required: true },
       { id: 'nome_paciente', label: 'Nome do paciente', type: 'text', required: true },
-      { id: 'raca_paciente', label: 'Raça do paciente', type: 'select', options: DOG_BREEDS, required: true },
+      { id: 'raca_paciente', label: 'Qual é a raça do paciente?', type: 'select', options: DOG_BREEDS, required: true },
       {
         id: 'sexo',
-        label: 'Sexo',
+        label: 'Qual é o sexo do paciente?',
         type: 'radio',
         options: ['Macho', 'Fêmea'],
         required: true,
@@ -116,261 +107,258 @@ export const sections = [
     ],
   },
   {
-    id: 'dpx',
-    title: 'Dados sobre DPX',
+    id: 'evento',
+    title: 'O evento',
     fields: [
       {
         id: 'idade_primeiro_episodio',
-        label: 'Qual a idade no 1º episódio?',
+        label: 'Qual era a idade do paciente quando se iniciou o evento?',
         type: 'age',
         maxYears: 30,
         maxField: 'idade_atual',
         required: true,
       },
       {
-        id: 'numero_episodios_total',
-        label: 'Quantos episódios já foram observados até hoje?',
-        type: 'count',
-        max: 500,
-        required: true,
-      },
-      {
-        id: 'duracao_media',
-        label: 'Duração média dos episódios',
+        id: 'consciencia_alterada',
+        label: 'O paciente apresenta alteração no estado de consciência?',
         type: 'radio',
-        options: ['Menos de 1 minuto', '1 a 5 minutos', '5 a 10 minutos', '10 a 30 minutos', 'Mais de 30 minutos', 'Não sabe informar'],
+        options: SIM_NAO,
         required: true,
       },
       {
-        id: 'frequencia_media',
-        label: 'Desde o primeiro episódio, qual tem sido a frequência média dos episódios?',
-        type: 'radio',
-        options: ['Diariamente', 'Semanalmente', 'Mensalmente', 'Semestralmente', 'Anualmente', 'Não sabe informar'],
-        required: true,
+        id: 'parte_corpo_acometida',
+        label: 'O evento acomete alguma parte do corpo?',
+        hint: 'Marque todas as que se aplicam.',
+        type: 'checklist',
+        options: [
+          'Cabeça e pescoço',
+          'Tronco',
+          'Membros torácicos',
+          'Membro pélvico',
+          'Propaga dos membros pélvicos para os membros torácicos',
+          'Generalizado',
+        ],
+        exclusiveOptions: ['Generalizado'],
       },
       {
-        id: 'periodicidade_diaria',
-        label: 'Em caso de episódios diários, qual a periodicidade?',
-        type: 'radio',
-        options: ['1 vez ao dia', '2 vezes ao dia', '3 vezes ao dia', '4 vezes ao dia', '5 vezes ao dia', 'Mais de 5 vezes ao dia', 'Não sabe informar'],
-        condition: { field: 'frequencia_media', in: ['Diariamente', 'Semanalmente', 'Mensalmente', 'Semestralmente', 'Anualmente'] },
-        dynamicLabel: (answers) => {
-          const info = PERIODICIDADE_POR_FREQUENCIA[answers.frequencia_media]
-          return `Em caso de episódios ${info ? info.adjetivo : '...'}, qual a periodicidade?`
-        },
-        dynamicOptions: (answers) => {
-          const info = PERIODICIDADE_POR_FREQUENCIA[answers.frequencia_media]
-          if (!info) return ['Não sabe informar']
-          return [1, 2, 3, 4, 5].map((n) => `${n} ve${n === 1 ? 'z' : 'zes'} ${info.preposicao}`)
-            .concat([`Mais de 5 vezes ${info.preposicao}`, 'Não sabe informar'])
-        },
-        required: true,
-      },
-      {
-        id: 'fatores_desencadeantes',
-        label: 'Fatores desencadeantes percebidos pelo observador do episódio',
+        id: 'sinais_evento',
+        label: 'Qual(is) sinal(is) caracteriza(m) o evento?',
         hint: 'Marque todos os que se aplicam.',
         type: 'checklist',
-        options: ['Alimentação', 'Calor', 'Estresse', 'Excitação', 'Exercício', 'Não sabe informar'],
-        exclusiveOptions: ['Não sabe informar'],
-      },
-      {
-        id: 'frequencia_fatores_precedem',
-        label: 'Com que frequência essas situações precedem os episódios observados?',
-        type: 'radio',
         options: [
-          'Sempre (100%)',
-          'Frequentemente (51 a 99%)',
-          'Às vezes (1 a 50%)',
-          'Nunca',
-          'Não sabe informar',
-        ],
-        required: true,
-      },
-      {
-        id: 'dieta_inicio_episodios',
-        label: 'Qual era a dieta do animal quando os episódios começaram?',
-        type: 'radio',
-        options: ['Dieta comercial com grãos', 'Dieta comercial sem grãos', 'Dieta caseira', 'Dieta natural', 'Não sabe informar'],
-        required: true,
-      },
-      {
-        id: 'habito_petiscos',
-        label: 'Você tem o hábito de oferecer petiscos/alimento adicional ao seu cão?',
-        type: 'radio',
-        options: SIM_NAO_NSI,
-        required: true,
-      },
-      {
-        id: 'episodios_compativeis_epilepsia',
-        label: 'Seu cão já apresentou convulsão?',
-        type: 'radio',
-        options: SIM_NAO_NSI,
-        required: true,
-      },
-      {
-        id: 'consegue_prever',
-        label: 'Você consegue prever os episódios?',
-        type: 'radio',
-        options: SIM_NAO_NSI,
-        required: true,
-      },
-      {
-        id: 'sinais_precedem_episodio',
-        label: 'Quais alterações são observadas ANTES dos episódios?',
-        hint: 'Marque todas as que se aplicam.',
-        type: 'checklist',
-        options: [
-          'Agitação/ansiedade — inquietação, medo, andar de um lado para o outro',
-          'Alterações motoras — tremores, espasmos, enrijecimento, marcha rígida',
-          'Alterações de coordenação — ataxia, marcha hipermétrica, quedas',
-          'Alterações de comportamento/consciência — isolamento, desatenção, olhar fixo, desorientação, letargia',
-          'Sinais autonômicos — respiração ofegante, náusea, outros sinais autonômicos',
-          'Nenhuma alteração observada',
-          'Não sabe informar',
-        ],
-        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
-      },
-      {
-        id: 'frequencia_sinais_precedem',
-        label: 'Com que frequência essas alterações precedem os episódios?',
-        type: 'radio',
-        options: ['Sempre', 'Frequentemente', 'Ocasionalmente', 'Poucas vezes', 'Não sabe informar'],
-        required: true,
-      },
-      // --- Alterações durante o episódio ---------------------------------
-      // O bloco deixou de ser uma pergunta única e passou a ser decomposto:
-      // responsividade, desorientação, postura, marcha e tônus são perguntas
-      // próprias, e a lista agrupada fecha o bloco. A decomposição existe
-      // porque "o que você viu durante" é uma pergunta larga demais para um
-      // leigo responder de uma vez.
-      {
-        id: 'responsivo_durante',
-        label: 'Durante os episódios, o animal fica responsivo?',
-        type: 'radio',
-        options: SIM_NAO_NSI,
-        required: true,
-      },
-      {
-        id: 'desorientacao_durante',
-        label: 'Durante os episódios, há desorientação?',
-        type: 'radio',
-        options: SIM_NAO_NSI,
-        required: true,
-      },
-      {
-        id: 'postura_anormal_durante',
-        label: 'Postura anormal (distonia) durante os episódios',
-        hint: 'Marque todas as que se aplicam.',
-        type: 'checklist',
-        options: [
-          'De cabeça e pescoço',
-          'De membros',
-          'De tronco',
-          'Movimentos contorcidos',
-          'Movimentos repetitivos',
-          'Hipertonia sustentada',
-          'Nenhuma alteração observada',
-          'Não sabe informar',
-        ],
-        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
-      },
-      {
-        id: 'marcha_durante',
-        label: 'Marcha durante os episódios',
-        hint: 'Marque todas as que se aplicam.',
-        type: 'checklist',
-        options: [
-          'Desequilíbrio',
-          'Incoordenação',
-          'Rigidez',
-          'Hipermetria',
-          'Nenhuma alteração observada',
-          'Não sabe informar',
-        ],
-        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
-      },
-      {
-        id: 'tonus_durante',
-        label: 'Tônus muscular durante os episódios',
-        type: 'radio',
-        options: ['Rigidez', 'Flacidez', 'Normal', 'Não sabe informar'],
-        required: true,
-      },
-      {
-        id: 'sinais_durante_episodio',
-        label: 'Quais alterações são observadas DURANTE os episódios?',
-        hint: 'Marque todas as que se aplicam.',
-        type: 'checklist',
-        options: [
-          'Alterações de marcha e equilíbrio — desequilíbrio, incoordenação, hipermetria, titubação, incapacidade de permanecer em pé',
-          'Alterações de postura e tônus — rigidez, flacidez, dorso arqueado, postura anormal',
-          'Movimentos involuntários — tremores, contrações, movimentos repetitivos/abruptos, movimentos tônico-clônicos',
-          'Movimentos anormais de cabeça — acenos, virar a cabeça, cabeça mantida abaixada, esfregar a pata na cabeça',
-          'Alterações comportamentais — sinais de angústia, lambedura dos lábios',
-          'Sinais autonômicos — respiração ofegante, sialorreia, lacrimejamento, micção, defecação, ruídos intestinais',
-          'Nenhuma alteração observada',
-          'Não sabe informar',
-        ],
-        exclusiveOptions: ['Nenhuma alteração observada', 'Não sabe informar'],
-      },
-      {
-        id: 'sinais_apos_episodio',
-        label: 'Sinais após o episódio',
-        hint: 'Marque todas as que se aplicam.',
-        type: 'checklist',
-        options: [
-          'Normal',
-          'Letargia',
-          'Comportamento afetuoso',
-          'Confusão/desorientação',
-          'Isolamento',
-          'Inquietação',
-          'Medo',
-          'Ansiedade',
-          'Náusea',
-          'Sede',
-          'Sonolência/cansaço',
-          'Alteração de comportamento',
-          'Retorno imediato ao comportamento normal',
-          'Ataxia',
-          'Dificuldade para caminhar',
-          'Olhar fixo',
-          'Deambulação',
-          'Choramingando',
-          'Salivação',
+          'Midríase bilateral',
+          'Anisocoria intermitente',
+          'Contração tônica ou tônico-clônica generalizada',
+          'Crispação ou contração de hemiface',
+          'Ataxia generalizada com hipermetria',
+          'Hipertonia muscular generalizada',
+          'Flexão sustentada de membro locomotor torácico',
+          'Flexão sustentada de membro locomotor pélvico e cauda',
+          'Colapso (decúbito; incapacidade de ficar em pé e andar)',
+          'Desvio de pescoço e cabeça',
+          'Cifose',
+          'Cabeça abaixada',
+          'Tremores generalizados',
+          'Tremor de cabeça',
+          'Oscilação ou balanço (cambaleio) de tronco',
+          'Oscilação ou balanço (cambaleio) de cabeça',
+          'Ptialismo',
           'Vômito',
+          'Diarreia',
           'Micção',
-          'Defecação',
+          'Estalar ou lamber os lábios',
+          'Movimento de mascar chiclete ou caçar moscas',
+          'Nenhum dos anteriores',
         ],
+        exclusiveOptions: ['Nenhum dos anteriores'],
       },
       {
-        id: 'tempo_retorno_normal',
-        label: 'Em caso de alterações após o episódio, quanto tempo o animal leva para retornar completamente ao comportamento habitual?',
+        id: 'desenvolvimento_lento',
+        label: 'Os sinais observados desenvolvem-se de forma lenta?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'gatilho_movimento_abrupto',
+        label: 'O evento ocorre após um movimento abrupto?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'gatilho_atividade_fisica',
+        label: 'O evento ocorre após intensa atividade física?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'gatilho_repouso',
+        label: 'O evento ocorre após repouso?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'apresentacao_sempre_igual',
+        label: 'A apresentação é sempre da mesma forma?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'duracao_evento',
+        label: 'Qual é a duração do evento?',
+        type: 'radio',
+        options: ['Segundos', 'Minutos', 'Horas', 'Não cessa', 'Não sei informar'],
+        required: true,
+      },
+      {
+        id: 'alteracao_comportamental_pre',
+        label: 'O paciente apresenta alterações comportamentais previamente à ocorrência do evento?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'descricao_pre_evento',
+        label: 'Descreva a manifestação comportamental pré-evento',
+        type: 'textarea',
+        condition: { field: 'alteracao_comportamental_pre', equals: 'Sim' },
+        required: true,
+      },
+      {
+        id: 'alteracao_comportamental_pos',
+        label: 'O paciente apresenta alterações comportamentais posteriormente à ocorrência do evento?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'descricao_pos_evento',
+        label: 'Descreva a manifestação comportamental pós-evento',
+        type: 'textarea',
+        condition: { field: 'alteracao_comportamental_pos', equals: 'Sim' },
+        required: true,
+      },
+      {
+        id: 'evento_repetitivo',
+        label: 'O evento ocorre de forma repetitiva (intermitente)?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'intervalo_medio_eventos',
+        label: 'Qual é o intervalo médio entre os eventos?',
         type: 'duration',
+        condition: { field: 'evento_repetitivo', equals: 'Sim' },
+        required: true,
       },
-      { id: 'data_ultimo_episodio', label: 'Data do último episódio', type: 'date', required: true },
       {
-        id: 'reacoes_posturais',
-        label: 'Reações posturais durante a avaliação neurológica',
-        hint: 'Marque todas as que se aplicam.',
+        id: 'evolucao_evento',
+        label: 'Como está a evolução da manifestação do evento?',
+        type: 'radio',
+        options: ['Em progressão', 'Em regressão', 'Estática', 'Não sei informar'],
+        required: true,
+      },
+    ],
+  },
+  {
+    id: 'exames',
+    title: 'Exames e achados clínicos',
+    fields: [
+      {
+        id: 'alteracoes_parametros_clinicos',
+        label: 'O paciente apresenta alterações em parâmetros clínicos gerais?',
+        type: 'radio',
+        options: SIM_NAO,
+        required: true,
+      },
+      {
+        id: 'descricao_parametros_clinicos',
+        label: 'Quais alterações foram detectadas?',
+        type: 'textarea',
+        condition: { field: 'alteracoes_parametros_clinicos', equals: 'Sim' },
+        required: true,
+      },
+      {
+        id: 'exame_neurologico_normal',
+        label: 'O paciente apresenta exame neurológico normal?',
+        type: 'radio',
+        options: SIM_NAO_SEM_EXAME,
+        required: true,
+      },
+      {
+        id: 'eeg_alterado',
+        label: 'O paciente apresenta resultado alterado de eletroencefalograma?',
+        type: 'radio',
+        options: SIM_NAO_SEM_EXAME,
+        required: true,
+      },
+      {
+        id: 'hemograma_normal',
+        label: 'O resultado de hemograma realizado recentemente encontra-se normal?',
+        type: 'radio',
+        options: SIM_NAO_SEM_EXAME,
+        required: true,
+      },
+      {
+        id: 'descricao_hemograma',
+        label: 'Quais alterações foram observadas no hemograma?',
+        type: 'textarea',
+        condition: { field: 'hemograma_normal', equals: 'Não' },
+        required: true,
+      },
+      {
+        id: 'alteracoes_bioquimicas',
+        label: 'Quais alterações de resultados de provas bioquímicas realizadas recentemente foram observadas?',
+        hint: 'Marque todas as que se aplicam. A lista cobre distúrbio eletrolítico, doença de Addison, encefalopatia hepática, hipotireoidismo, hipertireoidismo e insulinoma.',
         type: 'checklist',
         options: [
-          'Não avaliadas',
-          'Normais em todos os membros',
-          'Membro pélvico direito alterado',
-          'Membro pélvico esquerdo alterado',
-          'Membro torácico direito alterado',
-          'Membro torácico esquerdo alterado',
+          'Hipoglicemia',
+          'Hipocalcemia',
+          'Hipercalcemia',
+          'Hipocalemia',
+          'Hipercalemia',
+          'Hiponatremia',
+          'Hipernatremia',
+          'Hiperamonemia',
+          'Hiperbilirrubinemia',
+          'Aumento de ureia',
+          'Aumento de creatinina',
+          'Aumento de ALT',
+          'Aumento de FAL',
+          'Hipoalbuminemia',
+          'Diminuição de T4L e aumento de TSH',
+          'Aumento de T4L e diminuição de TSH',
+          'Hipocortisolemia matinal',
+          'Nenhuma alteração observada',
+          'Exame não realizado',
         ],
-        exclusiveOptions: ['Não avaliadas', 'Normais em todos os membros'],
+        exclusiveOptions: ['Nenhuma alteração observada', 'Exame não realizado'],
       },
       {
-        id: 'exames_realizados',
-        label: 'Exames realizados',
-        hint: 'Marque todos os que se aplicam.',
-        type: 'checklist',
-        options: ['Hemograma', 'Bioquímico', 'Radiografia do encéfalo', 'Tomografia da cabeça', 'Ressonância magnética do encéfalo', 'EEG', 'LCR'],
+        id: 'alimentacao_descricao',
+        label: 'Descreva em detalhes a alimentação do paciente',
+        hint: 'Inclua marca dos produtos comerciais e oferta de petiscos, frutas e legumes.',
+        type: 'textarea',
+        required: true,
+      },
+      {
+        id: 'exposicao_toxica',
+        label: 'O paciente foi exposto a alguma substância ou planta tóxica?',
+        type: 'radio',
+        options: SIM_NAO_NSI,
+        required: true,
+      },
+      {
+        id: 'descricao_exposicao_toxica',
+        label: 'A que substância ou planta o paciente foi exposto?',
+        type: 'textarea',
+        condition: { field: 'exposicao_toxica', equals: 'Sim' },
+        required: true,
       },
       {
         id: 'anexo_exames',
@@ -390,46 +378,27 @@ export const sections = [
     title: 'Tratamento',
     fields: [
       {
-        id: 'usou_medicamento_antiepileptico',
-        label: 'Foram usados fármacos anti crises epilépticas?',
-        type: 'radio',
-        options: SIM_NAO,
-        required: true,
-      },
-      {
-        id: 'descricao_medicamento',
-        label: 'Descreva o medicamento usado, dose e duração',
-        type: 'textarea',
-        condition: { field: 'usou_medicamento_antiepileptico', equals: 'Sim' },
-        required: true,
-      },
-      {
-        id: 'alteracao_dieta_apos_episodios',
-        label: 'Houve alteração na dieta do animal após o início dos episódios?',
-        type: 'radio',
-        options: SIM_NAO,
-        required: true,
-      },
-      {
-        id: 'efeito_tratamento',
-        label: 'Qual efeito do tratamento na condição médica?',
-        type: 'radio',
-        options: ['Melhora', 'Piora', 'Sem mudança'],
-        required: true,
-      },
-      {
-        id: 'alteracao_apos_tratamento',
-        label: 'Em caso de mudança após o tratamento proposto, qual a alteração analisada?',
-        hint: 'Marque todas as que se aplicam.',
+        id: 'medicamentos_usados',
+        label: 'O paciente já foi tratado com algum dos seguintes medicamentos?',
+        hint: 'Marque todos os que se aplicam.',
         type: 'checklist',
         options: [
-          'Redução na frequência',
-          'Aumento da frequência',
-          'Redução da duração',
-          'Aumento da duração',
-          'Sinais mais brandos',
-          'Sinais potencializados',
+          'Fenobarbital',
+          'Levetiracetam',
+          'Clonazepam',
+          'Fluoxetina',
+          'Acetazolamida',
+          'Anti-inflamatório não esteroide',
+          'Não tratado anteriormente',
         ],
+        exclusiveOptions: ['Não tratado anteriormente'],
+      },
+      {
+        id: 'houve_melhora',
+        label: 'Houve melhora na manifestação dos sinais clínicos?',
+        type: 'radio',
+        options: ['Sim', 'Não', 'Não tratado anteriormente'],
+        required: true,
       },
     ],
   },

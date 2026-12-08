@@ -472,19 +472,50 @@
   }
 }
 
-/* Escolha múltipla: botões alternáveis, um por linha em telas estreitas.
-   Reaproveita .choice-button, com alinhamento à esquerda porque os rótulos
-   das listas de sinais são longos. */
+/* Escolha múltipla: lista com caixas de marcação, em um quadro com rolagem
+   própria quando a lista é longa. */
 .checklist {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  max-height: 280px;
+  overflow-y: auto;
 }
 
-.checklist .choice-button {
-  flex: 0 0 auto;
-  text-align: left;
+.checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 0.92rem;
   line-height: 1.35;
+  cursor: pointer;
+  border-bottom: 1px solid var(--color-border);
+  transition: background 0.12s ease;
+}
+
+.checklist-item:last-child {
+  border-bottom: none;
+}
+
+.checklist-item:hover {
+  background: var(--color-bg);
+}
+
+.checklist-item.selected {
+  background: var(--color-bg);
+  font-weight: 500;
+}
+
+.checklist-item input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
 }
 
 /* Instrução curta abaixo do enunciado, para os campos de escolha múltipla. */

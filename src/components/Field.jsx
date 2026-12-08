@@ -625,19 +625,25 @@ export default function Field({ field, value, answers, onChange, error, submissi
               : [...semExclusivas, opcao],
           )
         }
+        // Lista com caixas de marcação, dentro de um quadro com rolagem
+        // própria. As listas de sinais clínicos chegam a mais de vinte
+        // alternativas: em botões largos elas empurrariam o resto do
+        // formulário para fora da tela.
         return (
-          <div className="checklist">
-            {field.options.map((opcao) => (
-              <button
-                key={opcao}
-                type="button"
-                className={`choice-button${marcadas.includes(opcao) ? ' selected' : ''}`}
-                aria-pressed={marcadas.includes(opcao)}
-                onClick={() => alternar(opcao)}
-              >
-                {opcao}
-              </button>
-            ))}
+          <div className="checklist" role="group">
+            {field.options.map((opcao) => {
+              const marcada = marcadas.includes(opcao)
+              return (
+                <label key={opcao} className={`checklist-item${marcada ? ' selected' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={marcada}
+                    onChange={() => alternar(opcao)}
+                  />
+                  <span>{opcao}</span>
+                </label>
+              )
+            })}
           </div>
         )
       }
