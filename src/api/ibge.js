@@ -16,6 +16,10 @@
 
 const BASE = 'https://servicodados.ibge.gov.br/api/v1/localidades'
 
+// Guarda a PROMESSA, e não o resultado: os campos de estado e de cidade
+// montam ao mesmo tempo e pedem a lista de estados no mesmo instante, antes
+// de qualquer resposta chegar. Guardando o resultado, as duas requisições
+// sairiam; guardando a promessa, a segunda chamada espera a primeira.
 const cacheMunicipios = new Map()
 let cacheEstados = null
 
@@ -24,33 +28,41 @@ function ordenar(lista) {
 }
 
 // [{ nome, sigla }] dos 27 estados, em ordem alfabética de nome.
-export async function buscarEstados() {
-  if (cacheEstados) return cacheEstados
-  try {
-    const resposta = await fetch(`${BASE}/estados?orderBy=nome`)
-    if (!resposta.ok) return null
-    const dados = await resposta.json()
-    cacheEstados = dados.map((estado) => ({ nome: estado.nome, sigla: estado.sigla }))
-    return cacheEstados
-  } catch {
-    return null
+export function buscarEstados() {
+  if (!cacheEstados) {
+    cacheEstados = fetch(`${BASE}/estados?orderBy=nome`)
+      .then((resposta) => {
+        if (!resposta.ok) throw new Error(`IBGE respondeu ${resposta.status}`)
+        return resposta.json()
+      })
+      .then((dados) => dados.map((estado) => ({ nome: estado.nome, sigla: estado.sigla })))
+      .catch(() => {
+        // Não guarda a falha: uma queda momentânea de rede não deve impedir
+        // que a próxima tentativa aconteça.
+        cacheEstados = null
+        return null
+      })
   }
+  return cacheEstados
 }
 
 // Nomes dos municípios de um estado, identificado pela sigla (ex.: 'GO').
-export async function buscarMunicipios(sigla) {
-  if (!sigla) return []
-  if (cacheMunicipios.has(sigla)) return cacheMunicipios.get(sigla)
-  try {
-    const resposta = await fetch(`${BASE}/estados/${sigla}/municipios`)
-    if (!resposta.ok) return null
-    const dados = await resposta.json()
-    const nomes = ordenar(dados.map((municipio) => municipio.nome))
-    cacheMunicipios.set(sigla, nomes)
-    return nomes
-  } catch {
-    return null
+export function buscarMunicipios(sigla) {
+  if (!sigla) return Promise.resolve([])
+  if (!cacheMunicipios.has(sigla)) {
+    const pedido = fetch(`${BASE}/estados/${sigla}/municipios`)
+      .then((resposta) => {
+        if (!resposta.ok) throw new Error(`IBGE respondeu ${resposta.status}`)
+        return resposta.json()
+      })
+      .then((dados) => ordenar(dados.map((municipio) => municipio.nome)))
+      .catch(() => {
+        cacheMunicipios.delete(sigla)
+        return null
+      })
+    cacheMunicipios.set(sigla, pedido)
   }
+  return cacheMunicipios.get(sigla)
 }
 
 // O campo de país guarda o nome como vem da base offline, em inglês, mas o
