@@ -420,7 +420,7 @@ export const sections = [
         accept: ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm'],
         acceptAttr: '.mp4,.mov,.avi,.webm',
         acceptLabel: 'MP4, MOV, AVI ou WEBM',
-        maxSizeMB: 25,
+        maxSizeMB: 40,
       },
     ],
   },
